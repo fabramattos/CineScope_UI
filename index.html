@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CineScope — Comparador de Streamings de Vídeo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+</head>
+
+<body>
+  <div class="background-glow"></div>
+  <div class="background-glow-secondary"></div>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand">
+        <span class="logo">CineScope</span>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-eyebrow">🎬 Comparação inteligente de catálogos</div>
+      <h1>Descubra qual streaming tem mais do que você ama assistir</h1>
+      <p class="subtitle">
+        Escolha seus gêneros favoritos, selecione filmes ou séries e compare instantaneamente
+        quantidade de títulos, nota média e os principais destaques de cada assinatura.
+      </p>
+    </section>
+
+    <section class="intro-cards" aria-label="Como funciona">
+      <div class="card">
+        <h3>1. Filtre o catálogo</h3>
+        <p>Escolha o formato (Filmes, Séries ou Todos), a região e selecione uma ou mais categorias.</p>
+      </div>
+      <div class="card">
+        <h3>2. Combine com OU ou E</h3>
+        <p><strong>OU</strong> soma títulos de qualquer categoria marcada. <strong>E</strong> exibe apenas títulos que pertencem a todas juntas.</p>
+      </div>
+      <div class="card">
+        <h3>3. Compare e escolha</h3>
+        <p>Clique em <strong>Comparar Streamings</strong> para ver quantidade de títulos na assinatura, nota média e destaques.</p>
+      </div>
+    </section>
+
+    <section class="search-section" aria-label="Filtros de comparação">
+      <div class="filter-panel">
+        <div class="filter-controls-row">
+          <div class="control-group">
+            <span class="control-label">Formato</span>
+            <div class="segmented-control" role="radiogroup" aria-label="Tipo de mídia">
+              <input type="radio" id="mediaTodos" name="mediaType" value="TODOS" checked />
+              <label for="mediaTodos">Todos</label>
+
+              <input type="radio" id="mediaFilme" name="mediaType" value="FILME" />
+              <label for="mediaFilme">Filmes</label>
+
+              <input type="radio" id="mediaSerie" name="mediaType" value="SERIE" />
+              <label for="mediaSerie">Séries</label>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <span class="control-label">Região</span>
+            <div class="segmented-control" role="radiogroup" aria-label="Região do catálogo">
+              <input type="radio" id="regionBR" name="searchRegion" value="BR" checked />
+              <label for="regionBR">🇧🇷 Brasil</label>
+
+              <input type="radio" id="regionUS" name="searchRegion" value="US" />
+              <label for="regionUS">🇺🇸 EUA</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="categories-block">
+          <div class="categories-header">
+            <div class="categories-title-wrap">
+              <span class="control-label">Categorias</span>
+              <span id="selectedCountBadge" class="selected-count">0 selecionadas</span>
+            </div>
+
+            <div class="quick-presets">
+              <button type="button" class="preset-btn" data-preset="HORROR,THRILLER">Terror &amp; Suspense</button>
+              <button type="button" class="preset-btn" data-preset="ACTION,ADVENTURE">Ação &amp; Aventura</button>
+              <button type="button" class="preset-btn" data-preset="SCIENCE_FICTION,FANTASY">Ficção &amp; Fantasia</button>
+              <button type="button" class="preset-btn" data-preset="DOCUMENTARY">Documentários</button>
+              <button type="button" id="clearCategoriesBtn" class="clear-btn">Limpar</button>
+            </div>
+          </div>
+
+          <div id="categoriesContainer" class="categories-grid">
+            <p class="categories-loading">Carregando categorias da API...</p>
+          </div>
+
+          <div class="operator-bar">
+            <div class="operator-control-wrap">
+              <span class="control-label">Modo de combinação</span>
+              <div class="segmented-control operator-segmented" role="radiogroup" aria-label="Operador entre categorias">
+                <input type="radio" id="operatorOr" name="categoryOperator" value="OU" checked />
+                <label for="operatorOr">OU (qualquer)</label>
+
+                <input type="radio" id="operatorAnd" name="categoryOperator" value="E" />
+                <label for="operatorAnd">E (todas)</label>
+              </div>
+            </div>
+            <p id="operatorHint" class="operator-hint">
+              <strong>OU:</strong> inclui títulos de qualquer categoria marcada. <strong>E:</strong> exige todas ao mesmo tempo.
+            </p>
+          </div>
+
+          <p id="categoriesErrorMsg" class="inline-warning hidden"></p>
+        </div>
+
+        <div class="search-actions">
+          <p id="validationHint" class="validation-hint">
+            Selecione pelo menos 1 categoria para iniciar a comparação.
+          </p>
+          <button id="compareBtn" type="button" class="compare-btn" disabled>
+            Comparar Streamings
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section id="resultsSection" class="results-section hidden" aria-live="polite">
+      <h2>Resultado da <span class="highlight">Comparação</span></h2>
+      <div id="resultsSummary"></div>
+      <div id="resultsGrid" class="results-grid"></div>
+      <div class="results-note">
+        <span class="note-icon">💡</span>
+        <p>
+          <strong>Critério de comparação:</strong> Os catálogos são consultados via dados regionais do
+          TMDB / JustWatch considerando exclusivamente títulos incluídos na assinatura (<code>flatrate</code>),
+          desconsiderando aluguel ou compra avulsa. Os destaques exibem os 5 títulos mais populares do filtro.
+        </p>
+      </div>
+    </section>
+
+    <section class="platforms-info">
+      <h2>Streamings Monitorados</h2>
+      <div class="platforms-grid">
+        <div class="platform-card active-platform">
+          <div class="platform-card-top">
+            <h3>Netflix</h3>
+            <span class="status-pill status-live">Ativo • Fase 1</span>
+          </div>
+          <p>Inclui planos padrão e com anúncios, abrangendo produções originais, filmes populares e séries exclusivas.</p>
+        </div>
+
+        <div class="platform-card active-platform">
+          <div class="platform-card-top">
+            <h3>Amazon Prime Video</h3>
+            <span class="status-pill status-live">Ativo • Fase 1</span>
+          </div>
+          <p>Considera apenas o catálogo incluído na assinatura Prime (<code>flatrate</code>), filtrando títulos de loja.</p>
+        </div>
+
+        <div class="platform-card future-platform">
+          <div class="platform-card-top">
+            <h3>Disney+ &amp; Max</h3>
+            <span class="status-pill status-soon">Em breve • Fase 2</span>
+          </div>
+          <p>Expansão planejada para incluir Disney+, Max (HBO), Paramount+, Apple TV+, Globoplay e Crunchyroll.</p>
+        </div>
+
+        <div class="platform-card future-platform">
+          <div class="platform-card-top">
+            <h3>Custo-Benefício</h3>
+            <span class="status-pill status-soon">Roadmap</span>
+          </div>
+          <p>Histórico de preços de assinatura para calcular a relação títulos disponíveis por real investido.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="footer-inner">
+      <p>&copy; 2026 CineScope. Todos os direitos reservados.</p>
+      <div class="footer-links">
+        <a
+          href="https://cinescope.up.railway.app/swagger-ui/index.html"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Swagger UI (Prod)
+        </a>
+        <span aria-hidden="true">•</span>
+        <a
+          href="https://cinescope.up.railway.app/swagger.json"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          OpenAPI 3.0
+        </a>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+
+</html>

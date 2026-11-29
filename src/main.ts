@@ -1,0 +1,276 @@
+import './styles/main.css';
+import {
+  CineScopeApiError,
+  fetchAvailableCategories,
+  fetchStreamingComparison,
+} from './services/cineScopeApi';
+import type {
+  AvailableCategoryResponse,
+  CategoryOperatorParam,
+  MediaTypeParam,
+  SearchRegion,
+} from './types/api';
+import {
+  renderCategoryChips,
+  renderComparisonResults,
+  renderErrorState,
+  renderLoadingState,
+} from './ui/render';
+
+interface AppState {
+  categories: AvailableCategoryResponse[];
+  selectedCategories: Set<string>;
+  operator: CategoryOperatorParam;
+  mediaType: MediaTypeParam;
+  region: SearchRegion;
+  isLoadingCategories: boolean;
+  isSearching: boolean;
+}
+
+const state: AppState = {
+  categories: [],
+  selectedCategories: new Set<string>(),
+  operator: 'OU',
+  mediaType: 'TODOS',
+  region: 'BR',
+  isLoadingCategories: false,
+  isSearching: false,
+};
+
+let activeSearchController: AbortController | null = null;
+let activeCategoriesController: AbortController | null = null;
+
+document.addEventListener('DOMContentLoaded', () => {
+  const categoriesContainer = document.getElementById('categoriesContainer') as HTMLElement;
+  const categoriesErrorMsg = document.getElementById('categoriesErrorMsg') as HTMLElement;
+  const selectedCountBadge = document.getElementById('selectedCountBadge') as HTMLElement;
+  const validationHint = document.getElementById('validationHint') as HTMLElement;
+  const compareBtn = document.getElementById('compareBtn') as HTMLButtonElement;
+  const clearCategoriesBtn = document.getElementById('clearCategoriesBtn') as HTMLButtonElement;
+
+  const resultsSection = document.getElementById('resultsSection') as HTMLElement;
+  const resultsSummary = document.getElementById('resultsSummary') as HTMLElement;
+  const resultsGrid = document.getElementById('resultsGrid') as HTMLElement;
+
+  const mediaInputs = document.querySelectorAll<HTMLInputElement>('input[name="mediaType"]');
+  const regionInputs = document.querySelectorAll<HTMLInputElement>('input[name="searchRegion"]');
+  const operatorInputs = document.querySelectorAll<HTMLInputElement>('input[name="categoryOperator"]');
+  const presetButtons = document.querySelectorAll<HTMLButtonElement>('.preset-btn');
+
+  mediaInputs.forEach((input) => {
+    input.addEventListener('change', () => {
+      if (!input.checked) return;
+      state.mediaType = input.value as MediaTypeParam;
+      pruneSeriesIncompatibleCategories();
+      syncCategoryUI();
+    });
+  });
+
+  regionInputs.forEach((input) => {
+    input.addEventListener('change', () => {
+      if (!input.checked) return;
+      state.region = input.value as SearchRegion;
+    });
+  });
+
+  operatorInputs.forEach((input) => {
+    input.addEventListener('change', () => {
+      if (!input.checked) return;
+      state.operator = input.value as CategoryOperatorParam;
+      updateSelectionFeedback();
+    });
+  });
+
+  presetButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const raw = btn.dataset.preset || '';
+      const codes = raw
+        .split(',')
+        .map((c) => c.trim())
+        .filter(Boolean);
+
+      // If preset has movie-only categories while SERIE is selected, switch back to TODOS
+      const hasMovieOnly = codes.some((code) => {
+        const cat = state.categories.find((c) => c.code === code);
+        return cat ? !cat.supportsSeries : false;
+      });
+
+      if (hasMovieOnly && state.mediaType === 'SERIE') {
+        state.mediaType = 'TODOS';
+        const todosInput = document.getElementById('mediaTodos') as HTMLInputElement | null;
+        if (todosInput) todosInput.checked = true;
+      }
+
+      state.selectedCategories = new Set(codes);
+      syncCategoryUI();
+    });
+  });
+
+  clearCategoriesBtn.addEventListener('click', () => {
+    state.selectedCategories.clear();
+    syncCategoryUI();
+  });
+
+  compareBtn.addEventListener('click', () => {
+    void handleCompare();
+  });
+
+  function pruneSeriesIncompatibleCategories(): void {
+    if (state.mediaType !== 'SERIE') return;
+    const allowed = new Set<string>();
+    state.selectedCategories.forEach((code) => {
+      const cat = state.categories.find((c) => c.code === code);
+      if (!cat || cat.supportsSeries) {
+        allowed.add(code);
+      }
+    });
+    state.selectedCategories = allowed;
+  }
+
+  function syncPresetHighlights(): void {
+    presetButtons.forEach((btn) => {
+      const codes = (btn.dataset.preset || '')
+        .split(',')
+        .map((c) => c.trim())
+        .filter(Boolean);
+      const isExactMatch =
+        codes.length > 0 &&
+        codes.length === state.selectedCategories.size &&
+        codes.every((code) => state.selectedCategories.has(code));
+      btn.classList.toggle('active', isExactMatch);
+      btn.setAttribute('aria-pressed', String(isExactMatch));
+    });
+  }
+
+  function syncCategoryUI(): void {
+    renderCategoryChips(
+      categoriesContainer,
+      state.categories,
+      state.selectedCategories,
+      state.mediaType,
+      toggleCategory
+    );
+    syncPresetHighlights();
+    updateSelectionFeedback();
+  }
+
+  function toggleCategory(code: string): void {
+    if (state.selectedCategories.has(code)) {
+      state.selectedCategories.delete(code);
+    } else {
+      state.selectedCategories.add(code);
+    }
+    syncCategoryUI();
+  }
+
+  function updateSelectionFeedback(): void {
+    const count = state.selectedCategories.size;
+    selectedCountBadge.textContent =
+      count === 1 ? '1 selecionada' : `${count} selecionadas`;
+
+    const hasCategories = state.categories.length > 0;
+    compareBtn.disabled = state.isSearching || count === 0 || !hasCategories;
+
+    if (count === 0) {
+      validationHint.textContent =
+        'Selecione pelo menos 1 categoria para iniciar a comparação.';
+      validationHint.classList.remove('ready');
+    } else {
+      const selectedNames = state.categories
+        .filter((c) => state.selectedCategories.has(c.code))
+        .map((c) => c.name);
+      const joiner = state.operator === 'E' ? ' + ' : ' / ';
+      const modeSuffix = count > 1 ? ` (${state.operator})` : '';
+      validationHint.textContent = `Pronto para comparar: ${selectedNames.join(joiner)}${modeSuffix}`;
+      validationHint.classList.add('ready');
+    }
+  }
+
+  async function loadCategories(): Promise<void> {
+    if (activeCategoriesController) {
+      activeCategoriesController.abort();
+    }
+    activeCategoriesController = new AbortController();
+
+    state.isLoadingCategories = true;
+    categoriesErrorMsg.classList.add('hidden');
+    categoriesContainer.innerHTML =
+      '<p class="categories-loading">Carregando categorias da API...</p>';
+
+    try {
+      const categories = await fetchAvailableCategories(
+        activeCategoriesController.signal
+      );
+      state.categories = categories;
+      pruneSeriesIncompatibleCategories();
+      syncCategoryUI();
+    } catch (err) {
+      if ((err as Error).name === 'AbortError') return;
+
+      state.categories = [];
+      categoriesContainer.innerHTML = '';
+      const detail =
+        err instanceof CineScopeApiError
+          ? err.message
+          : 'Não foi possível carregar as categorias da API. Tente novamente em instantes.';
+
+      categoriesErrorMsg.textContent = detail;
+      categoriesErrorMsg.classList.remove('hidden');
+      updateSelectionFeedback();
+    } finally {
+      state.isLoadingCategories = false;
+    }
+  }
+
+  async function handleCompare(): Promise<void> {
+    if (state.selectedCategories.size === 0) {
+      updateSelectionFeedback();
+      return;
+    }
+
+    if (activeSearchController) {
+      activeSearchController.abort();
+    }
+    activeSearchController = new AbortController();
+
+    state.isSearching = true;
+    compareBtn.disabled = true;
+    compareBtn.textContent = 'Comparando...';
+
+    resultsSection.classList.remove('hidden');
+    resultsSummary.innerHTML = '';
+    renderLoadingState(resultsGrid);
+    resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+    try {
+      const data = await fetchStreamingComparison(
+        {
+          categories: Array.from(state.selectedCategories),
+          operator: state.operator,
+          region: state.region,
+          mediaType: state.mediaType,
+        },
+        activeSearchController.signal
+      );
+
+      renderComparisonResults(resultsSummary, resultsGrid, data);
+    } catch (err) {
+      if ((err as Error).name === 'AbortError') return;
+
+      if (err instanceof CineScopeApiError) {
+        renderErrorState(resultsGrid, err.message, err.errorCode);
+      } else {
+        renderErrorState(
+          resultsGrid,
+          'Erro de rede ao consultar a API do CineScope. Verifique sua conexão e tente novamente.'
+        );
+      }
+    } finally {
+      state.isSearching = false;
+      compareBtn.textContent = 'Comparar Streamings';
+      updateSelectionFeedback();
+    }
+  }
+
+  void loadCategories();
+});

@@ -1,0 +1,21 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "chrome",
+      "request": "launch",
+      "name": "Frontend (Prod - Railway)",
+      "url": "http://localhost:8081",
+      "webRoot": "${workspaceFolder}",
+      "preLaunchTask": "Start Frontend (Prod - Railway)"
+    },
+    {
+      "type": "chrome",
+      "request": "launch",
+      "name": "Frontend (Local - Debug)",
+      "url": "http://localhost:8081",
+      "webRoot": "${workspaceFolder}",
+      "preLaunchTask": "Start Frontend (Local)"
+    }
+  ]
+}
