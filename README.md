@@ -6,8 +6,7 @@ With it, users can:<br>
 - ☑️ rank platforms by total available subscription titles (`flatrate`) and average rating of popular highlights.<br>
 - ☑️ filter by region (`BR` / `US`) and media format (`All`, `Movies`, `Series`) while inspecting top 5 title posters.<br>
 
-Currently connected to (Phase 1 — Architecture Validation):
-- **Subscription (SVOD):** Netflix and Amazon Prime Video (via TMDB / JustWatch regional data).
+Streaming platforms are rendered dynamically from the backend API response (e.g. Netflix, Amazon Prime Video, Disney+, HBO Max, and any newly added providers).
 
 🚨 **_This repository contains the Web Frontend UI. The Backend API repository is located at `/CineScope/API` and live on Railway._** 🚨
 

@@ -23,6 +23,7 @@ interface AppState {
   operator: CategoryOperatorParam;
   mediaType: MediaTypeParam;
   region: SearchRegion;
+  lastPlatformCount: number;
   isLoadingCategories: boolean;
   isSearching: boolean;
 }
@@ -33,6 +34,7 @@ const state: AppState = {
   operator: 'OU',
   mediaType: 'TODOS',
   region: 'BR',
+  lastPlatformCount: 4,
   isLoadingCategories: false,
   isSearching: false,
 };
@@ -239,7 +241,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     resultsSection.classList.remove('hidden');
     resultsSummary.innerHTML = '';
-    renderLoadingState(resultsGrid);
+    renderLoadingState(resultsGrid, state.lastPlatformCount);
     resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
     try {
@@ -253,7 +255,10 @@ document.addEventListener('DOMContentLoaded', () => {
         activeSearchController.signal
       );
 
-      renderComparisonResults(resultsSummary, resultsGrid, data);
+      const renderedCount = renderComparisonResults(resultsSummary, resultsGrid, data);
+      if (renderedCount > 0) {
+        state.lastPlatformCount = renderedCount;
+      }
     } catch (err) {
       if ((err as Error).name === 'AbortError') return;
 

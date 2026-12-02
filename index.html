@@ -149,39 +149,22 @@
       </div>
     </section>
 
-    <section class="platforms-info">
-      <h2>Streamings Monitorados</h2>
+    <section class="platforms-info" aria-label="Critérios do comparador">
+      <h2>Como o CineScope compara</h2>
       <div class="platforms-grid">
-        <div class="platform-card active-platform">
-          <div class="platform-card-top">
-            <h3>Netflix</h3>
-            <span class="status-pill status-live">Ativo • Fase 1</span>
-          </div>
-          <p>Inclui planos padrão e com anúncios, abrangendo produções originais, filmes populares e séries exclusivas.</p>
+        <div class="platform-card">
+          <h3>Catálogo em tempo real</h3>
+          <p>Todos os streamings ativos na API são consultados em paralelo a cada busca e ordenados pelo resultado.</p>
         </div>
 
-        <div class="platform-card active-platform">
-          <div class="platform-card-top">
-            <h3>Amazon Prime Video</h3>
-            <span class="status-pill status-live">Ativo • Fase 1</span>
-          </div>
-          <p>Considera apenas o catálogo incluído na assinatura Prime (<code>flatrate</code>), filtrando títulos de loja.</p>
+        <div class="platform-card">
+          <h3>Somente assinatura (<code>flatrate</code>)</h3>
+          <p>Contabiliza apenas filmes e séries incluídos na mensalidade, ignorando títulos de aluguel ou compra avulsa.</p>
         </div>
 
-        <div class="platform-card future-platform">
-          <div class="platform-card-top">
-            <h3>Disney+ &amp; Max</h3>
-            <span class="status-pill status-soon">Em breve • Fase 2</span>
-          </div>
-          <p>Expansão planejada para incluir Disney+, Max (HBO), Paramount+, Apple TV+, Globoplay e Crunchyroll.</p>
-        </div>
-
-        <div class="platform-card future-platform">
-          <div class="platform-card-top">
-            <h3>Custo-Benefício</h3>
-            <span class="status-pill status-soon">Roadmap</span>
-          </div>
-          <p>Histórico de preços de assinatura para calcular a relação títulos disponíveis por real investido.</p>
+        <div class="platform-card">
+          <h3>Qualidade e destaques</h3>
+          <p>Exibe a nota média no TMDB e os 5 títulos mais populares de cada plataforma para o filtro escolhido.</p>
         </div>
       </div>
     </section>

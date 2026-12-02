@@ -13,7 +13,7 @@ import {
   formatNumber,
   formatOperatorLabel,
   formatRating,
-  getPlatformMeta,
+  getPlatformTheme,
 } from '../utils/formatters';
 
 function createEl<K extends keyof HTMLElementTagNameMap>(
@@ -27,6 +27,12 @@ function createEl<K extends keyof HTMLElementTagNameMap>(
   return el;
 }
 
+function isValidStreamingItem(item: unknown): item is ItemResponse {
+  if (!item || typeof item !== 'object') return false;
+  const candidate = item as Partial<ItemResponse>;
+  return typeof candidate.streaming === 'string' && candidate.streaming.trim().length > 0;
+}
+
 export function renderCategoryChips(
   container: HTMLElement,
   categories: AvailableCategoryResponse[],
@@ -36,7 +42,7 @@ export function renderCategoryChips(
 ): void {
   container.innerHTML = '';
 
-  if (categories.length === 0) {
+  if (!Array.isArray(categories) || categories.length === 0) {
     const empty = createEl(
       'p',
       'categories-empty',
@@ -78,11 +84,12 @@ export function renderCategoryChips(
   });
 }
 
-export function renderLoadingState(container: HTMLElement): void {
+export function renderLoadingState(container: HTMLElement, skeletonCount = 4): void {
   container.innerHTML = '';
 
+  const count = Math.max(2, skeletonCount);
   const wrapper = createEl('div', 'loading-skeletons');
-  for (let i = 0; i < 2; i += 1) {
+  for (let i = 0; i < count; i += 1) {
     const card = createEl('div', 'skeleton-card');
     card.appendChild(createEl('div', 'skeleton-line skeleton-title'));
     card.appendChild(createEl('div', 'skeleton-line skeleton-metric'));
@@ -125,13 +132,22 @@ export function renderComparisonResults(
   summaryContainer: HTMLElement,
   gridContainer: HTMLElement,
   data: ResultsResponse
-): void {
+): number {
   summaryContainer.innerHTML = '';
   gridContainer.innerHTML = '';
 
-  renderSummaryBanner(summaryContainer, data);
+  if (!data || typeof data !== 'object') {
+    renderErrorState(gridContainer, 'Resposta inválida recebida da API.');
+    return 0;
+  }
 
-  if (!data.results || data.results.length === 0) {
+  const validResults = Array.isArray(data.results)
+    ? data.results.filter(isValidStreamingItem)
+    : [];
+
+  renderSummaryBanner(summaryContainer, data, validResults);
+
+  if (validResults.length === 0) {
     gridContainer.appendChild(
       createEl(
         'p',
@@ -139,15 +155,15 @@ export function renderComparisonResults(
         'Nenhuma plataforma retornou dados para os filtros informados.'
       )
     );
-    return;
+    return 0;
   }
 
-  const maxTitles = data.results.reduce((max, item) => {
-    const count = item.totalTitles ?? 0;
+  const maxTitles = validResults.reduce((max, item) => {
+    const count = typeof item.totalTitles === 'number' ? item.totalTitles : 0;
     return count > max ? count : max;
   }, 0);
 
-  data.results.forEach((item, index) => {
+  validResults.forEach((item, index) => {
     const isBest =
       Boolean(data.bestStreaming) &&
       item.streaming === data.bestStreaming &&
@@ -155,46 +171,56 @@ export function renderComparisonResults(
     const card = buildPlatformResultCard(item, index + 1, isBest, maxTitles);
     gridContainer.appendChild(card);
   });
+
+  return validResults.length;
 }
 
-function renderSummaryBanner(container: HTMLElement, data: ResultsResponse): void {
+function renderSummaryBanner(
+  container: HTMLElement,
+  data: ResultsResponse,
+  validResults: ItemResponse[]
+): void {
   const banner = createEl('div', 'results-summary-banner');
 
   const metaChips = createEl('div', 'summary-meta-chips');
-  const categoriesChip = createEl(
-    'span',
-    'summary-pill',
-    `Categorias: ${data.categories.join(', ')}`
-  );
-  metaChips.appendChild(categoriesChip);
-
-  if (data.operator) {
-    const operatorChip = createEl(
-      'span',
-      'summary-pill',
-      `Combinação: ${formatOperatorLabel(data.operator)}`
+  const categories = Array.isArray(data.categories) ? data.categories : [];
+  if (categories.length > 0) {
+    metaChips.appendChild(
+      createEl('span', 'summary-pill', `Categorias: ${categories.join(', ')}`)
     );
-    metaChips.appendChild(operatorChip);
   }
 
-  const regionChip = createEl(
-    'span',
-    'summary-pill',
-    `Região: ${data.region === 'BR' ? 'Brasil (BR)' : 'Estados Unidos (US)'}`
-  );
-  const mediaChip = createEl(
-    'span',
-    'summary-pill',
-    `Formato: ${formatMediaTypeLabel(data.mediaType)}`
+  if (data.operator) {
+    metaChips.appendChild(
+      createEl('span', 'summary-pill', `Combinação: ${formatOperatorLabel(data.operator)}`)
+    );
+  }
+
+  if (data.region) {
+    const regionLabel =
+      data.region === 'BR'
+        ? 'Brasil (BR)'
+        : data.region === 'US'
+          ? 'Estados Unidos (US)'
+          : data.region;
+    metaChips.appendChild(createEl('span', 'summary-pill', `Região: ${regionLabel}`));
+  }
+
+  if (data.mediaType) {
+    metaChips.appendChild(
+      createEl('span', 'summary-pill', `Formato: ${formatMediaTypeLabel(data.mediaType)}`)
+    );
+  }
+
+  metaChips.appendChild(
+    createEl('span', 'summary-pill', `Streamings comparados: ${validResults.length}`)
   );
 
-  metaChips.appendChild(regionChip);
-  metaChips.appendChild(mediaChip);
   banner.appendChild(metaChips);
 
   const winnerRow = createEl('div', 'summary-winner');
   if (data.bestStreaming) {
-    const bestItem = data.results.find((r) => r.streaming === data.bestStreaming);
+    const bestItem = validResults.find((r) => r.streaming === data.bestStreaming);
     const crown = createEl('span', 'winner-crown', '🏆');
     const textWrap = createEl('div', 'winner-text');
     const label = createEl('span', 'winner-label', 'Melhor escolha para este filtro');
@@ -202,7 +228,7 @@ function renderSummaryBanner(container: HTMLElement, data: ResultsResponse): voi
     textWrap.appendChild(label);
     textWrap.appendChild(name);
 
-    if (bestItem && bestItem.totalTitles !== undefined && bestItem.totalTitles !== null) {
+    if (bestItem && typeof bestItem.totalTitles === 'number') {
       const detail = createEl(
         'span',
         'winner-detail',
@@ -233,10 +259,10 @@ function buildPlatformResultCard(
   isBest: boolean,
   maxTitles: number
 ): HTMLElement {
-  const meta = getPlatformMeta(item.streaming);
+  const theme = getPlatformTheme(item.streaming);
   const card = createEl('article', 'result-card');
-  card.style.setProperty('--platform-accent', meta.accentColor);
-  card.style.setProperty('--platform-soft', meta.softBg);
+  card.style.setProperty('--platform-accent', theme.accentColor);
+  card.style.setProperty('--platform-soft', theme.softBg);
 
   if (isBest) {
     card.classList.add('is-best');
@@ -249,7 +275,7 @@ function buildPlatformResultCard(
   const header = createEl('div', 'result-card-header');
   const brandGroup = createEl('div', 'platform-brand');
 
-  const logoBadge = createEl('span', 'platform-badge', meta.badgeText);
+  const logoBadge = createEl('span', 'platform-badge', theme.badgeText);
   const nameCol = createEl('div', 'platform-title-col');
   const titleRow = createEl('div', 'platform-name-row');
   const streamingName = createEl('h3', 'streaming-name', item.streaming);
@@ -265,9 +291,10 @@ function buildPlatformResultCard(
   }
 
   const subMeta = createEl('div', 'platform-submeta');
-  subMeta.appendChild(
-    createEl('span', 'monetization-pill', formatMonetizationLabel(item.monetizationModel))
-  );
+  const monetizationLabel = formatMonetizationLabel(item.monetizationModel);
+  if (monetizationLabel) {
+    subMeta.appendChild(createEl('span', 'monetization-pill', monetizationLabel));
+  }
 
   const formattedPrice = formatCurrencyBRL(item.referenceMonthlyPrice);
   if (formattedPrice) {
@@ -275,7 +302,9 @@ function buildPlatformResultCard(
   }
 
   nameCol.appendChild(titleRow);
-  nameCol.appendChild(subMeta);
+  if (subMeta.childElementCount > 0) {
+    nameCol.appendChild(subMeta);
+  }
   brandGroup.appendChild(logoBadge);
   brandGroup.appendChild(nameCol);
   header.appendChild(brandGroup);
@@ -312,7 +341,7 @@ function buildPlatformResultCard(
   card.appendChild(metrics);
 
   // Relative catalog share bar
-  const total = item.totalTitles ?? 0;
+  const total = typeof item.totalTitles === 'number' ? item.totalTitles : 0;
   const sharePercent = maxTitles > 0 ? Math.round((total / maxTitles) * 100) : 0;
   const barSection = createEl('div', 'catalog-share');
   const barLabelRow = createEl('div', 'catalog-share-labels');
@@ -335,7 +364,8 @@ function buildPlatformResultCard(
   );
   highlightsSection.appendChild(highlightsTitle);
 
-  if (!item.highlights || item.highlights.length === 0) {
+  const highlights = Array.isArray(item.highlights) ? item.highlights : [];
+  if (highlights.length === 0) {
     highlightsSection.appendChild(
       createEl(
         'p',
@@ -345,8 +375,10 @@ function buildPlatformResultCard(
     );
   } else {
     const highlightsGrid = createEl('div', 'highlights-grid');
-    item.highlights.forEach((highlight) => {
-      highlightsGrid.appendChild(buildHighlightCard(highlight));
+    highlights.forEach((highlight) => {
+      if (highlight && typeof highlight === 'object' && highlight.title) {
+        highlightsGrid.appendChild(buildHighlightCard(highlight));
+      }
     });
     highlightsSection.appendChild(highlightsGrid);
   }
@@ -382,7 +414,7 @@ function buildHighlightCard(highlight: TitleHighlightResponse): HTMLElement {
   );
   posterBox.appendChild(typeBadge);
 
-  if (highlight.averageRating && highlight.averageRating > 0) {
+  if (typeof highlight.averageRating === 'number' && highlight.averageRating > 0) {
     const scoreBadge = createEl(
       'span',
       'highlight-score-badge',

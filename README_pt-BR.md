@@ -6,8 +6,7 @@ Com ela, o usuário pode:<br>
 - ☑️ ranquear streamings pela quantidade de títulos incluídos na assinatura (`flatrate`) e nota média dos destaques populares.<br>
 - ☑️ filtrar por região (`BR` / `US`) e formato (`Todos`, `Filmes`, `Séries`), visualizando pôsteres dos 5 principais títulos.<br>
 
-No momento, conectamos com (Fase 1 — Validação de Arquitetura):
-- **Assinatura (SVOD):** Netflix e Amazon Prime Video (via dados regionais do TMDB / JustWatch).
+As plataformas comparadas são renderizadas dinamicamente a partir do JSON retornado pela API (ex.: Netflix, Amazon Prime Video, Disney+, HBO Max e quaisquer novos serviços adicionados no backend).
 
 🚨 **_Este repositório é relativo ao Frontend Web (`CineScope_UI`). A API Backend está em `CineScope/API` e publicada no Railway._** 🚨
 
