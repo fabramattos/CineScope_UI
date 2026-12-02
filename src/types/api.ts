@@ -12,6 +12,9 @@ export interface AvailableCategoryResponse {
 }
 
 export interface TitleHighlightResponse {
+  id?: number | string | null;
+  tmdbId?: number | string | null;
+  tmdbUrl?: string | null;
   title: string;
   type: 'MOVIE' | 'SERIES' | string;
   averageRating: number | null;

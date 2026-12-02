@@ -126,3 +126,34 @@ export function formatOperatorLabel(operator?: string | null): string {
   }
   return 'OU (qualquer uma)';
 }
+
+export function buildTmdbUrl(highlight: {
+  title: string;
+  type?: string | null;
+  id?: number | string | null;
+  tmdbId?: number | string | null;
+  tmdbUrl?: string | null;
+}): string {
+  if (highlight.tmdbUrl && highlight.tmdbUrl.trim()) {
+    return highlight.tmdbUrl.trim();
+  }
+
+  const normalizedType = (highlight.type || '').toUpperCase();
+  const isSeries = normalizedType === 'SERIES' || normalizedType === 'SERIE' || normalizedType === 'TV';
+  const isMovie = normalizedType === 'MOVIE' || normalizedType === 'FILME';
+
+  const tmdbId = highlight.tmdbId ?? highlight.id;
+  if (tmdbId !== undefined && tmdbId !== null && String(tmdbId).trim() !== '') {
+    const mediaPath = isSeries ? 'tv' : 'movie';
+    return `https://www.themoviedb.org/${mediaPath}/${encodeURIComponent(String(tmdbId).trim())}`;
+  }
+
+  const query = encodeURIComponent(highlight.title.trim());
+  if (isSeries) {
+    return `https://www.themoviedb.org/search/tv?query=${query}`;
+  }
+  if (isMovie) {
+    return `https://www.themoviedb.org/search/movie?query=${query}`;
+  }
+  return `https://www.themoviedb.org/search?query=${query}`;
+}

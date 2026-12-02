@@ -738,12 +738,24 @@ main {
 }
 
 .highlight-poster-wrap {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
   position: relative;
   aspect-ratio: 2 / 3;
   border-radius: 10px;
   overflow: hidden;
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.1);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.highlight-poster-wrap:hover,
+.highlight-poster-wrap:focus-visible {
+  border-color: var(--platform-accent);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  outline: none;
 }
 
 .highlight-poster {
@@ -754,7 +766,7 @@ main {
   transition: transform 0.3s ease;
 }
 
-.highlight-card:hover .highlight-poster {
+.highlight-poster-wrap:hover .highlight-poster {
   transform: scale(1.05);
 }
 
@@ -829,6 +841,7 @@ main {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  cursor: help;
 }
 
 .highlights-empty {

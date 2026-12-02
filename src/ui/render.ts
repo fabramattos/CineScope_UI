@@ -6,6 +6,7 @@ import type {
   TitleHighlightResponse,
 } from '../types/api';
 import {
+  buildTmdbUrl,
   extractYear,
   formatCurrencyBRL,
   formatMediaTypeLabel,
@@ -389,9 +390,15 @@ function buildPlatformResultCard(
 
 function buildHighlightCard(highlight: TitleHighlightResponse): HTMLElement {
   const tile = createEl('div', 'highlight-card');
-  tile.title = highlight.title;
 
-  const posterBox = createEl('div', 'highlight-poster-wrap');
+  const posterLink = document.createElement('a');
+  posterLink.className = 'highlight-poster-wrap';
+  posterLink.href = buildTmdbUrl(highlight);
+  posterLink.target = '_blank';
+  posterLink.rel = 'noopener noreferrer';
+  posterLink.title = `Abrir "${highlight.title}" no TMDB`;
+  posterLink.setAttribute('aria-label', `Abrir ${highlight.title} no TMDB`);
+
   if (highlight.posterUrl) {
     const img = document.createElement('img');
     img.className = 'highlight-poster';
@@ -400,11 +407,11 @@ function buildHighlightCard(highlight: TitleHighlightResponse): HTMLElement {
     img.loading = 'lazy';
     img.addEventListener('error', () => {
       img.remove();
-      posterBox.appendChild(createPosterFallback(highlight.title));
+      posterLink.appendChild(createPosterFallback(highlight.title));
     });
-    posterBox.appendChild(img);
+    posterLink.appendChild(img);
   } else {
-    posterBox.appendChild(createPosterFallback(highlight.title));
+    posterLink.appendChild(createPosterFallback(highlight.title));
   }
 
   const typeBadge = createEl(
@@ -412,7 +419,7 @@ function buildHighlightCard(highlight: TitleHighlightResponse): HTMLElement {
     'highlight-type-badge',
     formatMediaTypeLabel(highlight.type)
   );
-  posterBox.appendChild(typeBadge);
+  posterLink.appendChild(typeBadge);
 
   if (typeof highlight.averageRating === 'number' && highlight.averageRating > 0) {
     const scoreBadge = createEl(
@@ -420,18 +427,38 @@ function buildHighlightCard(highlight: TitleHighlightResponse): HTMLElement {
       'highlight-score-badge',
       `★ ${formatRating(highlight.averageRating)}`
     );
-    posterBox.appendChild(scoreBadge);
+    posterLink.appendChild(scoreBadge);
   }
 
-  tile.appendChild(posterBox);
+  tile.appendChild(posterLink);
 
   const info = createEl('div', 'highlight-info');
-  info.appendChild(createEl('div', 'highlight-title', highlight.title));
+  const titleEl = createEl('div', 'highlight-title', highlight.title);
+  titleEl.title = highlight.title;
+  info.appendChild(titleEl);
 
   const year = extractYear(highlight.releaseDate);
-  const votes = highlight.totalVotes ? `${formatNumber(highlight.totalVotes)} votos` : null;
+  const votes =
+    typeof highlight.totalVotes === 'number' && highlight.totalVotes > 0
+      ? `${formatNumber(highlight.totalVotes)} votos`
+      : null;
   const subParts = [year, votes].filter(Boolean).join(' • ');
-  info.appendChild(createEl('div', 'highlight-meta', subParts || 'TMDB'));
+
+  const metaEl = createEl('div', 'highlight-meta', subParts || 'TMDB');
+  const tooltipParts: string[] = [];
+  if (typeof highlight.totalVotes === 'number' && highlight.totalVotes > 0) {
+    tooltipParts.push(`${formatNumber(highlight.totalVotes)} votos no TMDB`);
+  } else {
+    tooltipParts.push('Sem votos registrados no TMDB');
+  }
+  if (typeof highlight.averageRating === 'number' && highlight.averageRating > 0) {
+    tooltipParts.push(`Nota: ${formatRating(highlight.averageRating)}/10`);
+  }
+  if (highlight.releaseDate) {
+    tooltipParts.push(`Lançamento: ${highlight.releaseDate}`);
+  }
+  metaEl.title = tooltipParts.join(' • ');
+  info.appendChild(metaEl);
 
   tile.appendChild(info);
   return tile;
