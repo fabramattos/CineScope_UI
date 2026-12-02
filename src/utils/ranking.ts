@@ -36,8 +36,9 @@ export const RANKING_CRITERIA: ReadonlyArray<CriterionDefinition> = [
     id: 'balanced',
     label: 'Equilíbrio (Volume × Nota)',
     shortLabel: 'Índice CineScope',
-    description: 'Combina quantidade de títulos (50%) e qualidade média (50%) em um score de 0 a 100.',
-    formulaHint: 'Score = 50% × (títulos / máx. títulos) + 50% × (nota média / 10).',
+    description:
+      'Considera o volume relativo ao maior catálogo (0 a 100%) multiplicado pela nota média (0 a 10).',
+    formulaHint: 'Score = (títulos / máx. títulos × 100) × (nota média / 10).',
   },
   {
     id: 'top_highlight',
@@ -93,7 +94,7 @@ export function getBestRatedHighlight(item: ItemResponse): TitleHighlightRespons
 
   highlights.forEach((h) => {
     if (!h || typeof h !== 'object' || !h.title) return;
-    const score = typeof h.averageRating === 'number' ? h.averageRating : 0;
+    const score = typeof h.averageRating === 'number' ? roundToTwoDecimals(h.averageRating) : 0;
     if (score > bestScore) {
       bestScore = score;
       best = h;
@@ -101,6 +102,18 @@ export function getBestRatedHighlight(item: ItemResponse): TitleHighlightRespons
   });
 
   return best;
+}
+
+function roundToTwoDecimals(value: number): number {
+  return Number(value.toFixed(2));
+}
+
+function getComparableMonthlyPrice(item: ItemResponse): number {
+  const price = item.referenceMonthlyPrice;
+  if (typeof price === 'number' && !Number.isNaN(price)) {
+    return price;
+  }
+  return Number.POSITIVE_INFINITY;
 }
 
 function computePricePerTitle(item: ItemResponse, totalTitles: number): number | null {
@@ -145,19 +158,20 @@ export function evaluateStreamingRanking(
     const totalTitles = !hasError && typeof item.totalTitles === 'number' ? item.totalTitles : 0;
     const averageRating =
       !hasError && typeof item.averageTopTitlesRating === 'number'
-        ? item.averageTopTitlesRating
+        ? roundToTwoDecimals(item.averageTopTitlesRating)
         : 0;
 
     const topHighlight = !hasError ? getBestRatedHighlight(item) : null;
     const topHighlightRating =
       topHighlight && typeof topHighlight.averageRating === 'number'
-        ? topHighlight.averageRating
+        ? roundToTwoDecimals(topHighlight.averageRating)
         : 0;
 
-    const volumeNormalized = validVolumeMax > 0 ? totalTitles / validVolumeMax : 0;
-    const ratingNormalized = averageRating > 0 ? Math.min(averageRating / 10, 1) : 0;
+    const volumeRelativePercent = validVolumeMax > 0 ? (totalTitles / validVolumeMax) * 100 : 0;
     const balancedScore =
-      totalTitles > 0 ? Math.round((volumeNormalized * 0.5 + ratingNormalized * 0.5) * 1000) / 10 : 0;
+      totalTitles > 0 && averageRating > 0
+        ? roundToTwoDecimals(volumeRelativePercent * (averageRating / 10))
+        : 0;
 
     const pricePerTitle = !hasError ? computePricePerTitle(item, totalTitles) : null;
 
@@ -188,7 +202,7 @@ export function evaluateStreamingRanking(
       case 'balanced': {
         hasData = !hasError && totalTitles > 0;
         metricValue = hasData ? balancedScore : null;
-        formattedMetric = hasError ? 'Erro' : `${balancedScore.toFixed(1).replace('.', ',')} pts`;
+        formattedMetric = hasError ? 'Erro' : `${balancedScore.toFixed(2).replace('.', ',')} pts`;
         metricSubtext = `${formatNumber(totalTitles)} títulos • ★ ${formatRating(averageRating)}`;
         break;
       }
@@ -246,14 +260,17 @@ export function evaluateStreamingRanking(
       const aVal = a.pricePerTitle ?? Number.POSITIVE_INFINITY;
       const bVal = b.pricePerTitle ?? Number.POSITIVE_INFINITY;
       if (aVal !== bVal) return aVal - bVal;
-      return b.totalTitles - a.totalTitles;
+    } else {
+      const aVal = a.metricValue ?? -1;
+      const bVal = b.metricValue ?? -1;
+      if (bVal !== aVal) return bVal - aVal;
     }
 
-    const aVal = a.metricValue ?? -1;
-    const bVal = b.metricValue ?? -1;
-    if (bVal !== aVal) return bVal - aVal;
+    // Tie-breakers: lowest monthly price wins, then largest catalog, then highest average rating
+    const aPrice = getComparableMonthlyPrice(a.item);
+    const bPrice = getComparableMonthlyPrice(b.item);
+    if (aPrice !== bPrice) return aPrice - bPrice;
 
-    // Tie-breakers
     if (b.totalTitles !== a.totalTitles) return b.totalTitles - a.totalTitles;
     return b.averageRating - a.averageRating;
   });
@@ -277,7 +294,8 @@ export function evaluateStreamingRanking(
     if (criterionId === 'rating' || criterionId === 'top_highlight') {
       entry.barPercent = Math.max(8, Math.min(100, Math.round((entry.metricValue / 10) * 100)));
     } else if (criterionId === 'balanced') {
-      entry.barPercent = Math.max(8, Math.min(100, Math.round(entry.metricValue)));
+      entry.barPercent =
+        entry.metricValue > 0 ? Math.max(8, Math.min(100, Math.round(entry.metricValue))) : 0;
     } else if (criterionId === 'cost_benefit') {
       // Lower cost per title = longer bar (better cost-benefit)
       if (entry.metricValue === 0) {

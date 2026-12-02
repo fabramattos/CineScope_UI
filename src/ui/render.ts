@@ -416,7 +416,7 @@ function buildWinnerSpotlight(comparison: RankedComparison): HTMLElement {
     createEl(
       'div',
       'secondary-stat-pill',
-      `⚡ ${winner.balancedScore.toFixed(1).replace('.', ',')} pts equilíbrio`
+      `⚡ ${winner.balancedScore.toFixed(2).replace('.', ',')} pts equilíbrio`
     )
   );
 

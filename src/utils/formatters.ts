@@ -82,7 +82,7 @@ export function formatRating(value: number | null | undefined): string {
   if (value === null || value === undefined || Number.isNaN(value) || value <= 0) {
     return 'N/A';
   }
-  return value.toFixed(1).replace('.', ',');
+  return value.toFixed(2).replace('.', ',');
 }
 
 export function formatCurrencyBRL(value: number | null | undefined): string | null {
