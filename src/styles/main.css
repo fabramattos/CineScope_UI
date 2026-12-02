@@ -425,6 +425,11 @@ main {
   color: #cbd5e1;
 }
 
+.validation-hint.error {
+  color: #fca5a5;
+  font-weight: 500;
+}
+
 .compare-btn {
   background: var(--primary-gradient);
   border: none;
@@ -471,6 +476,94 @@ main {
 .criterion-select option {
   background: #12131c;
   color: #f8fafc;
+}
+
+/* Highlight Sort & Release Period Controls */
+.filter-controls-secondary {
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 1.5rem 2rem;
+}
+
+.period-control-group {
+  flex: 1 1 480px;
+  min-width: 0;
+}
+
+.period-controls-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+}
+
+.period-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.period-preset-btn {
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid var(--card-border);
+  color: var(--text-secondary);
+  font-family: var(--font-main);
+  font-size: 0.8rem;
+  font-weight: 500;
+  padding: 0.42rem 0.85rem;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.period-preset-btn:hover {
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.period-preset-btn.active {
+  background: var(--primary-gradient);
+  border-color: transparent;
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(139, 92, 246, 0.3);
+}
+
+.year-inputs-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.year-input-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.year-input {
+  width: 92px;
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--text-color);
+  border: 1px solid var(--card-border);
+  border-radius: 999px;
+  padding: 0.42rem 0.75rem;
+  font-family: var(--font-main);
+  font-size: 0.86rem;
+  font-weight: 500;
+  outline: none;
+  min-height: 36px;
+}
+
+.year-input:focus {
+  border-color: rgba(168, 85, 247, 0.65);
+}
+
+.year-input.is-invalid {
+  border-color: rgba(239, 68, 68, 0.65);
+  color: #fecaca;
 }
 
 /* Results Section */

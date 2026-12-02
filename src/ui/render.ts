@@ -10,11 +10,13 @@ import {
   buildTmdbUrl,
   extractYear,
   formatCurrencyBRL,
+  formatHighlightSortLabel,
   formatMediaTypeLabel,
   formatMonetizationLabel,
   formatNumber,
   formatOperatorLabel,
   formatRating,
+  formatYearRangeLabel,
   getPlatformTheme,
 } from '../utils/formatters';
 import {
@@ -58,7 +60,7 @@ export function renderCategoryChips(
   }
 
   categories.forEach((category) => {
-    const isSeriesDisabled = mediaType === 'SERIE' && !category.supportsSeries;
+    const isSeriesDisabled = mediaType === 'SERIES' && !category.supportsSeries;
     const isSelected = selectedCodes.has(category.code) && !isSeriesDisabled;
 
     const chip = createEl('button', 'category-chip') as HTMLButtonElement;
@@ -241,6 +243,17 @@ function renderContextPillsAndCriteriaBar(
   if (data.mediaType) {
     metaChips.appendChild(
       createEl('span', 'summary-pill', `Formato: ${formatMediaTypeLabel(data.mediaType)}`)
+    );
+  }
+  if (data.sortBy) {
+    metaChips.appendChild(
+      createEl('span', 'summary-pill', `Destaques: ${formatHighlightSortLabel(data.sortBy)}`)
+    );
+  }
+  const periodLabel = formatYearRangeLabel(data.yearFrom, data.yearTo);
+  if (periodLabel) {
+    metaChips.appendChild(
+      createEl('span', 'summary-pill', `Período: ${periodLabel}`)
     );
   }
   metaChips.appendChild(
@@ -506,7 +519,7 @@ function buildDynamicBarChart(
     createEl(
       'p',
       'chart-interaction-tip',
-      'Clique em qualquer streaming no gráfico acima para inspecionar seus 5 destaques populares e abrir no TMDB.'
+      'Clique em qualquer streaming no gráfico acima para inspecionar seus 5 destaques e abrir no TMDB.'
     )
   );
 

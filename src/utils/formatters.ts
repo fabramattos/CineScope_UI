@@ -104,9 +104,9 @@ export function extractYear(releaseDate?: string | null): string | null {
 export function formatMediaTypeLabel(type?: string | null): string {
   if (!type) return 'Mídia';
   const normalized = type.toUpperCase();
-  if (normalized === 'MOVIE' || normalized === 'FILME') return 'Filme';
-  if (normalized === 'SERIES' || normalized === 'SERIE') return 'Série';
-  if (normalized === 'ALL' || normalized === 'TODOS') return 'Filmes e Séries';
+  if (normalized === 'MOVIE') return 'Filme';
+  if (normalized === 'SERIES') return 'Série';
+  if (normalized === 'ALL') return 'Filmes e Séries';
   return type;
 }
 
@@ -121,10 +121,39 @@ export function formatMonetizationLabel(model?: string | null): string | null {
 
 export function formatOperatorLabel(operator?: string | null): string {
   const normalized = (operator || 'OR').toUpperCase();
-  if (normalized === 'AND' || normalized === 'E') {
+  if (normalized === 'AND') {
     return 'E (todas juntas)';
   }
   return 'OU (qualquer uma)';
+}
+
+export function formatHighlightSortLabel(sortBy?: string | null): string {
+  const normalized = (sortBy || 'POPULARIDADE').toUpperCase();
+  switch (normalized) {
+    case 'NOTA':
+      return 'Melhores Avaliados';
+    case 'VOTOS':
+      return 'Mais Votados';
+    case 'RECENTES':
+      return 'Mais Recentes';
+    case 'POPULARIDADE':
+    default:
+      return 'Em Alta (Populares)';
+  }
+}
+
+export function formatYearRangeLabel(
+  yearFrom?: number | null,
+  yearTo?: number | null
+): string | null {
+  const hasFrom = typeof yearFrom === 'number' && !Number.isNaN(yearFrom);
+  const hasTo = typeof yearTo === 'number' && !Number.isNaN(yearTo);
+  if (!hasFrom && !hasTo) return null;
+  if (hasFrom && hasTo) {
+    return yearFrom === yearTo ? `${yearFrom}` : `${yearFrom}–${yearTo}`;
+  }
+  if (hasFrom) return `A partir de ${yearFrom}`;
+  return `Até ${yearTo}`;
 }
 
 export function buildTmdbUrl(highlight: {
@@ -139,8 +168,8 @@ export function buildTmdbUrl(highlight: {
   }
 
   const normalizedType = (highlight.type || '').toUpperCase();
-  const isSeries = normalizedType === 'SERIES' || normalizedType === 'SERIE' || normalizedType === 'TV';
-  const isMovie = normalizedType === 'MOVIE' || normalizedType === 'FILME';
+  const isSeries = normalizedType === 'SERIES' || normalizedType === 'TV';
+  const isMovie = normalizedType === 'MOVIE';
 
   const tmdbId = highlight.tmdbId ?? highlight.id;
   if (tmdbId !== undefined && tmdbId !== null && String(tmdbId).trim() !== '') {

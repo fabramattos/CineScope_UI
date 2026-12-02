@@ -1,8 +1,10 @@
 export type SearchRegion = 'BR' | 'US';
 
-export type MediaTypeParam = 'TODOS' | 'FILME' | 'SERIE';
+export type MediaTypeParam = 'ALL' | 'MOVIE' | 'SERIES';
 
-export type CategoryOperatorParam = 'OU' | 'E';
+export type CategoryOperatorParam = 'OR' | 'AND';
+
+export type HighlightSortParam = 'POPULARIDADE' | 'NOTA' | 'VOTOS' | 'RECENTES';
 
 export type RankingCriterion =
   | 'volume'
@@ -49,6 +51,9 @@ export interface ResultsResponse {
   operator?: 'OR' | 'AND' | string;
   region: SearchRegion | string;
   mediaType: 'ALL' | 'MOVIE' | 'SERIES' | string;
+  sortBy?: string | null;
+  yearFrom?: number | null;
+  yearTo?: number | null;
   bestStreaming?: string | null;
   results: ItemResponse[];
 }
@@ -64,4 +69,7 @@ export interface SearchFilters {
   operator: CategoryOperatorParam;
   region: SearchRegion;
   mediaType: MediaTypeParam;
+  sortBy: HighlightSortParam;
+  yearFrom?: number | null;
+  yearTo?: number | null;
 }

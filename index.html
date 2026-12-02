@@ -62,14 +62,14 @@
           <div class="control-group">
             <span class="control-label">Formato</span>
             <div class="segmented-control" role="radiogroup" aria-label="Tipo de mídia">
-              <input type="radio" id="mediaTodos" name="mediaType" value="TODOS" checked />
-              <label for="mediaTodos">Todos</label>
+              <input type="radio" id="mediaAll" name="mediaType" value="ALL" checked />
+              <label for="mediaAll">Todos</label>
 
-              <input type="radio" id="mediaFilme" name="mediaType" value="FILME" />
-              <label for="mediaFilme">Filmes</label>
+              <input type="radio" id="mediaMovie" name="mediaType" value="MOVIE" />
+              <label for="mediaMovie">Filmes</label>
 
-              <input type="radio" id="mediaSerie" name="mediaType" value="SERIE" />
-              <label for="mediaSerie">Séries</label>
+              <input type="radio" id="mediaSeries" name="mediaType" value="SERIES" />
+              <label for="mediaSeries">Séries</label>
             </div>
           </div>
 
@@ -93,6 +93,62 @@
               <option value="top_highlight">Maior Nota Individual</option>
               <option value="cost_benefit">Custo-Benefício (Preço/Título)</option>
             </select>
+          </div>
+        </div>
+
+        <div class="filter-controls-row filter-controls-secondary">
+          <div class="control-group">
+            <label for="highlightSortSelect" class="control-label">Ordenação dos Destaques</label>
+            <select id="highlightSortSelect" class="criterion-select" aria-label="Ordenação dos destaques no TMDB">
+              <option value="POPULARIDADE" selected>Em Alta (Populares)</option>
+              <option value="NOTA">Melhores Avaliados</option>
+              <option value="VOTOS">Mais Votados (Clássicos)</option>
+              <option value="RECENTES">Mais Recentes</option>
+            </select>
+          </div>
+
+          <div class="control-group period-control-group">
+            <span class="control-label">Período de Lançamento (Opcional)</span>
+            <div class="period-controls-wrap">
+              <div class="period-presets" role="group" aria-label="Atalhos de período">
+                <button type="button" class="period-preset-btn active" data-year-from="" data-year-to="">Qualquer época</button>
+                <button type="button" class="period-preset-btn" data-year-from="1980" data-year-to="1989">Anos 80</button>
+                <button type="button" class="period-preset-btn" data-year-from="1990" data-year-to="1999">Anos 90</button>
+                <button type="button" class="period-preset-btn" data-year-from="2000" data-year-to="2009">Anos 2000</button>
+                <button type="button" class="period-preset-btn" data-year-from="2010" data-year-to="2019">Anos 2010</button>
+                <button type="button" class="period-preset-btn" data-year-from="2020" data-year-to="">2020+</button>
+              </div>
+              <div class="year-inputs-wrap">
+                <label class="year-input-label" for="yearFromInput">
+                  <span>De</span>
+                  <input
+                    type="number"
+                    id="yearFromInput"
+                    class="year-input"
+                    min="1900"
+                    max="2030"
+                    step="1"
+                    placeholder="Ex: 1980"
+                    inputmode="numeric"
+                    aria-label="Ano inicial de lançamento"
+                  />
+                </label>
+                <label class="year-input-label" for="yearToInput">
+                  <span>Até</span>
+                  <input
+                    type="number"
+                    id="yearToInput"
+                    class="year-input"
+                    min="1900"
+                    max="2030"
+                    step="1"
+                    placeholder="Ex: 1989"
+                    inputmode="numeric"
+                    aria-label="Ano final de lançamento"
+                  />
+                </label>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -120,10 +176,10 @@
             <div class="operator-control-wrap">
               <span class="control-label">Modo de combinação</span>
               <div class="segmented-control operator-segmented" role="radiogroup" aria-label="Operador entre categorias">
-                <input type="radio" id="operatorOr" name="categoryOperator" value="OU" checked />
+                <input type="radio" id="operatorOr" name="categoryOperator" value="OR" checked />
                 <label for="operatorOr">OU (qualquer)</label>
 
-                <input type="radio" id="operatorAnd" name="categoryOperator" value="E" />
+                <input type="radio" id="operatorAnd" name="categoryOperator" value="AND" />
                 <label for="operatorAnd">E (todas)</label>
               </div>
             </div>
@@ -155,7 +211,7 @@
         <p>
           <strong>Critério de comparação:</strong> Os catálogos são consultados via dados regionais do
           TMDB / JustWatch considerando exclusivamente títulos incluídos na assinatura (<code>flatrate</code>),
-          desconsiderando aluguel ou compra avulsa. Os destaques exibem os 5 títulos mais populares do filtro.
+          desconsiderando aluguel ou compra avulsa. Os 5 destaques seguem a ordenação e o período selecionados.
         </p>
       </div>
     </section>
@@ -175,7 +231,7 @@
 
         <div class="platform-card">
           <h3>Qualidade e destaques</h3>
-          <p>Exibe a nota média no TMDB e os 5 títulos mais populares de cada plataforma para o filtro escolhido.</p>
+          <p>Exibe nota média, custo por título e os 5 destaques de cada plataforma conforme a ordenação e década escolhidas.</p>
         </div>
       </div>
     </section>

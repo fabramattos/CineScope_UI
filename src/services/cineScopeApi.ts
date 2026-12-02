@@ -70,7 +70,15 @@ export async function fetchStreamingComparison(
     regiao: filters.region,
     tipo: filters.mediaType,
     operador: filters.operator,
+    ordenacao: filters.sortBy,
   });
+
+  if (typeof filters.yearFrom === 'number' && !Number.isNaN(filters.yearFrom)) {
+    params.set('anoInicio', String(filters.yearFrom));
+  }
+  if (typeof filters.yearTo === 'number' && !Number.isNaN(filters.yearTo)) {
+    params.set('anoFim', String(filters.yearTo));
+  }
 
   const url = `${buildEndpoint('/v1/streamings')}?${params.toString()}`;
   const response = await fetch(url, {
