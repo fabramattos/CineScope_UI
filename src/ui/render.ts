@@ -2,6 +2,7 @@ import type {
   AvailableCategoryResponse,
   ItemResponse,
   MediaTypeParam,
+  RankingCriterion,
   ResultsResponse,
   TitleHighlightResponse,
 } from '../types/api';
@@ -16,6 +17,12 @@ import {
   formatRating,
   getPlatformTheme,
 } from '../utils/formatters';
+import {
+  evaluateStreamingRanking,
+  RANKING_CRITERIA,
+  type RankedComparison,
+  type RankedStreamingItem,
+} from '../utils/ranking';
 
 function createEl<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -44,12 +51,9 @@ export function renderCategoryChips(
   container.innerHTML = '';
 
   if (!Array.isArray(categories) || categories.length === 0) {
-    const empty = createEl(
-      'p',
-      'categories-empty',
-      'Nenhuma categoria carregada.'
+    container.appendChild(
+      createEl('p', 'categories-empty', 'Nenhuma categoria carregada.')
     );
-    container.appendChild(empty);
     return;
   }
 
@@ -71,8 +75,7 @@ export function renderCategoryChips(
       chip.title = `${category.name} está disponível apenas para filmes no TMDB.`;
     }
 
-    const nameSpan = createEl('span', 'chip-name', category.name);
-    chip.appendChild(nameSpan);
+    chip.appendChild(createEl('span', 'chip-name', category.name));
 
     if (!category.supportsSeries) {
       const movieOnlyTag = createEl('span', 'chip-badge', 'Filmes');
@@ -85,22 +88,21 @@ export function renderCategoryChips(
   });
 }
 
-export function renderLoadingState(container: HTMLElement, skeletonCount = 4): void {
+export function renderLoadingState(container: HTMLElement): void {
   container.innerHTML = '';
 
-  const count = Math.max(2, skeletonCount);
-  const wrapper = createEl('div', 'loading-skeletons');
-  for (let i = 0; i < count; i += 1) {
-    const card = createEl('div', 'skeleton-card');
-    card.appendChild(createEl('div', 'skeleton-line skeleton-title'));
-    card.appendChild(createEl('div', 'skeleton-line skeleton-metric'));
-    const posters = createEl('div', 'skeleton-posters');
-    for (let j = 0; j < 5; j += 1) {
-      posters.appendChild(createEl('div', 'skeleton-poster'));
-    }
-    card.appendChild(posters);
-    wrapper.appendChild(card);
+  const wrapper = createEl('div', 'loading-dashboard');
+  const winnerSkeleton = createEl('div', 'skeleton-card');
+  winnerSkeleton.appendChild(createEl('div', 'skeleton-line skeleton-title'));
+  winnerSkeleton.appendChild(createEl('div', 'skeleton-line skeleton-metric'));
+
+  const chartSkeleton = createEl('div', 'skeleton-card');
+  for (let i = 0; i < 4; i += 1) {
+    chartSkeleton.appendChild(createEl('div', 'skeleton-line skeleton-bar'));
   }
+
+  wrapper.appendChild(winnerSkeleton);
+  wrapper.appendChild(chartSkeleton);
   container.appendChild(wrapper);
 }
 
@@ -118,7 +120,9 @@ export function renderErrorState(
   const title = createEl(
     'strong',
     'api-error-title',
-    errorCode ? `Não foi possível concluir a busca (${errorCode})` : 'Não foi possível concluir a busca'
+    errorCode
+      ? `Não foi possível concluir a busca (${errorCode})`
+      : 'Não foi possível concluir a busca'
   );
   const desc = createEl('p', 'api-error-desc', message);
 
@@ -129,59 +133,89 @@ export function renderErrorState(
   container.appendChild(box);
 }
 
-export function renderComparisonResults(
+export interface ComparisonRenderCallbacks {
+  onSelectCriterion: (criterion: RankingCriterion) => void;
+  onInspectStreaming: (streamingName: string) => void;
+}
+
+export function renderComparisonDashboard(
   summaryContainer: HTMLElement,
-  gridContainer: HTMLElement,
-  data: ResultsResponse
-): number {
+  dashboardContainer: HTMLElement,
+  data: ResultsResponse,
+  criterion: RankingCriterion,
+  inspectedStreamingName: string | null,
+  callbacks: ComparisonRenderCallbacks
+): { renderedCount: number; activeStreaming: string | null } {
   summaryContainer.innerHTML = '';
-  gridContainer.innerHTML = '';
+  dashboardContainer.innerHTML = '';
 
   if (!data || typeof data !== 'object') {
-    renderErrorState(gridContainer, 'Resposta inválida recebida da API.');
-    return 0;
+    renderErrorState(dashboardContainer, 'Resposta inválida recebida da API.');
+    return { renderedCount: 0, activeStreaming: null };
   }
 
   const validResults = Array.isArray(data.results)
     ? data.results.filter(isValidStreamingItem)
     : [];
 
-  renderSummaryBanner(summaryContainer, data, validResults);
+  renderContextPillsAndCriteriaBar(
+    summaryContainer,
+    data,
+    validResults.length,
+    criterion,
+    callbacks.onSelectCriterion
+  );
 
   if (validResults.length === 0) {
-    gridContainer.appendChild(
+    dashboardContainer.appendChild(
       createEl(
         'p',
         'no-results',
         'Nenhuma plataforma retornou dados para os filtros informados.'
       )
     );
-    return 0;
+    return { renderedCount: 0, activeStreaming: null };
   }
 
-  const maxTitles = validResults.reduce((max, item) => {
-    const count = typeof item.totalTitles === 'number' ? item.totalTitles : 0;
-    return count > max ? count : max;
-  }, 0);
+  const comparison = evaluateStreamingRanking(validResults, criterion);
 
-  validResults.forEach((item, index) => {
-    const isBest =
-      Boolean(data.bestStreaming) &&
-      item.streaming === data.bestStreaming &&
-      !item.error;
-    const card = buildPlatformResultCard(item, index + 1, isBest, maxTitles);
-    gridContainer.appendChild(card);
-  });
+  const activeEntry =
+    comparison.items.find((entry) => entry.item.streaming === inspectedStreamingName) ??
+    comparison.winner ??
+    comparison.items[0] ??
+    null;
 
-  return validResults.length;
+  // 1. Winner Spotlight Card
+  dashboardContainer.appendChild(buildWinnerSpotlight(comparison));
+
+  // 2. Dynamic Horizontal Bar Chart (scales cleanly from 4 to 10+ streamings)
+  dashboardContainer.appendChild(
+    buildDynamicBarChart(
+      comparison,
+      activeEntry?.item.streaming ?? null,
+      callbacks.onInspectStreaming
+    )
+  );
+
+  // 3. On-demand Highlights Drawer for the clicked streaming (defaults to winner)
+  if (activeEntry) {
+    dashboardContainer.appendChild(buildInspectedStreamingPanel(activeEntry));
+  }
+
+  return {
+    renderedCount: validResults.length,
+    activeStreaming: activeEntry?.item.streaming ?? null,
+  };
 }
 
-function renderSummaryBanner(
+function renderContextPillsAndCriteriaBar(
   container: HTMLElement,
   data: ResultsResponse,
-  validResults: ItemResponse[]
+  streamingCount: number,
+  activeCriterion: RankingCriterion,
+  onSelectCriterion: (criterion: RankingCriterion) => void
 ): void {
-  const banner = createEl('div', 'results-summary-banner');
+  const wrapper = createEl('div', 'results-context-bar');
 
   const metaChips = createEl('div', 'summary-meta-chips');
   const categories = Array.isArray(data.categories) ? data.categories : [];
@@ -190,13 +224,11 @@ function renderSummaryBanner(
       createEl('span', 'summary-pill', `Categorias: ${categories.join(', ')}`)
     );
   }
-
   if (data.operator) {
     metaChips.appendChild(
       createEl('span', 'summary-pill', `Combinação: ${formatOperatorLabel(data.operator)}`)
     );
   }
-
   if (data.region) {
     const regionLabel =
       data.region === 'BR'
@@ -206,186 +238,345 @@ function renderSummaryBanner(
           : data.region;
     metaChips.appendChild(createEl('span', 'summary-pill', `Região: ${regionLabel}`));
   }
-
   if (data.mediaType) {
     metaChips.appendChild(
       createEl('span', 'summary-pill', `Formato: ${formatMediaTypeLabel(data.mediaType)}`)
     );
   }
-
   metaChips.appendChild(
-    createEl('span', 'summary-pill', `Streamings comparados: ${validResults.length}`)
+    createEl('span', 'summary-pill', `Streamings comparados: ${streamingCount}`)
   );
 
-  banner.appendChild(metaChips);
+  wrapper.appendChild(metaChips);
 
-  const winnerRow = createEl('div', 'summary-winner');
-  if (data.bestStreaming) {
-    const bestItem = validResults.find((r) => r.streaming === data.bestStreaming);
-    const crown = createEl('span', 'winner-crown', '🏆');
-    const textWrap = createEl('div', 'winner-text');
-    const label = createEl('span', 'winner-label', 'Melhor escolha para este filtro');
-    const name = createEl('strong', 'winner-name', data.bestStreaming);
-    textWrap.appendChild(label);
-    textWrap.appendChild(name);
+  // Interactive criterion switcher (re-ranks client-side in 0ms)
+  const switcherBlock = createEl('div', 'criterion-switcher-block');
+  switcherBlock.appendChild(
+    createEl('span', 'criterion-switcher-label', 'Critério do ranking:')
+  );
 
-    if (bestItem && typeof bestItem.totalTitles === 'number') {
-      const detail = createEl(
-        'span',
-        'winner-detail',
-        `${formatNumber(bestItem.totalTitles)} títulos disponíveis`
-      );
-      textWrap.appendChild(detail);
-    }
+  const tabs = createEl('div', 'criterion-tabs');
+  tabs.setAttribute('role', 'tablist');
+  tabs.setAttribute('aria-label', 'Critério de ranking da comparação');
 
-    winnerRow.appendChild(crown);
-    winnerRow.appendChild(textWrap);
-  } else {
-    banner.classList.add('no-winner');
-    const info = createEl(
-      'span',
-      'winner-detail',
-      'Nenhum streaming atingiu títulos suficientes para eleger um vencedor neste filtro.'
-    );
-    winnerRow.appendChild(info);
-  }
+  RANKING_CRITERIA.forEach((def) => {
+    const btn = createEl('button', 'criterion-tab', def.label) as HTMLButtonElement;
+    btn.type = 'button';
+    btn.title = def.description;
+    btn.setAttribute('role', 'tab');
+    const isActive = def.id === activeCriterion;
+    btn.setAttribute('aria-selected', String(isActive));
+    if (isActive) btn.classList.add('active');
 
-  banner.appendChild(winnerRow);
-  container.appendChild(banner);
+    btn.addEventListener('click', () => onSelectCriterion(def.id));
+    tabs.appendChild(btn);
+  });
+
+  switcherBlock.appendChild(tabs);
+  wrapper.appendChild(switcherBlock);
+  container.appendChild(wrapper);
 }
 
-function buildPlatformResultCard(
-  item: ItemResponse,
-  rank: number,
-  isBest: boolean,
-  maxTitles: number
-): HTMLElement {
-  const theme = getPlatformTheme(item.streaming);
-  const card = createEl('article', 'result-card');
+function buildWinnerSpotlight(comparison: RankedComparison): HTMLElement {
+  const card = createEl('section', 'winner-spotlight');
+  card.setAttribute('aria-label', 'Vencedor do critério selecionado');
+
+  if (comparison.missingPriceData) {
+    card.classList.add('is-empty');
+    const notice = createEl('div', 'winner-empty-state');
+    notice.appendChild(createEl('span', 'winner-crown', '💳'));
+    const textCol = createEl('div', 'winner-empty-copy');
+    textCol.appendChild(
+      createEl(
+        'h3',
+        undefined,
+        'Critério de Custo-Benefício aguardando dados de preço na API'
+      )
+    );
+    textCol.appendChild(
+      createEl(
+        'p',
+        undefined,
+        'O campo referenceMonthlyPrice ainda está retornando nulo pelo backend. Selecione outro critério acima ou habilite o preço na API para calcular R$/título automaticamente.'
+      )
+    );
+    notice.appendChild(textCol);
+    card.appendChild(notice);
+    return card;
+  }
+
+  const winner = comparison.winner;
+  if (!winner) {
+    card.classList.add('is-empty');
+    const notice = createEl('div', 'winner-empty-state');
+    notice.appendChild(createEl('span', 'winner-crown', '🔎'));
+    const textCol = createEl('div', 'winner-empty-copy');
+    textCol.appendChild(
+      createEl('h3', undefined, 'Nenhum vencedor encontrado para este filtro')
+    );
+    textCol.appendChild(
+      createEl(
+        'p',
+        undefined,
+        'Nenhuma plataforma retornou títulos suficientes para o critério escolhido.'
+      )
+    );
+    notice.appendChild(textCol);
+    card.appendChild(notice);
+    return card;
+  }
+
+  const theme = getPlatformTheme(winner.item.streaming);
   card.style.setProperty('--platform-accent', theme.accentColor);
   card.style.setProperty('--platform-soft', theme.softBg);
 
-  if (isBest) {
-    card.classList.add('is-best');
+  const mainRow = createEl('div', 'winner-spotlight-main');
+
+  // Left: Symbol + Name + Criterion tag
+  const identity = createEl('div', 'winner-identity');
+  const badge = createEl('div', 'winner-platform-badge', theme.badgeText);
+  const titleWrap = createEl('div', 'winner-title-wrap');
+
+  const eyebrow = createEl(
+    'span',
+    'winner-eyebrow',
+    `🏆 Campeão em ${comparison.criterion.label}`
+  );
+  const name = createEl('h3', 'winner-platform-name', winner.item.streaming);
+
+  const subTags = createEl('div', 'winner-subtags');
+  const monetization = formatMonetizationLabel(winner.item.monetizationModel);
+  if (monetization) {
+    subTags.appendChild(createEl('span', 'monetization-pill', monetization));
   }
-  if (item.error) {
-    card.classList.add('has-error');
+  const monthlyPrice = formatCurrencyBRL(winner.item.referenceMonthlyPrice);
+  if (monthlyPrice) {
+    subTags.appendChild(createEl('span', 'price-pill', `${monthlyPrice}/mês`));
   }
-
-  // Header row
-  const header = createEl('div', 'result-card-header');
-  const brandGroup = createEl('div', 'platform-brand');
-
-  const logoBadge = createEl('span', 'platform-badge', theme.badgeText);
-  const nameCol = createEl('div', 'platform-title-col');
-  const titleRow = createEl('div', 'platform-name-row');
-  const streamingName = createEl('h3', 'streaming-name', item.streaming);
-  titleRow.appendChild(streamingName);
-
-  if (!item.error) {
-    const rankBadge = createEl(
-      'span',
-      isBest ? 'rank-badge rank-first' : 'rank-badge',
-      isBest ? `#1 • Melhor Opção` : `#${rank}`
+  if (winner.topHighlight) {
+    subTags.appendChild(
+      createEl(
+        'span',
+        'top-pick-pill',
+        `Destaque: ${winner.topHighlight.title} (★ ${formatRating(winner.topHighlightRating)})`
+      )
     );
-    titleRow.appendChild(rankBadge);
   }
 
-  const subMeta = createEl('div', 'platform-submeta');
-  const monetizationLabel = formatMonetizationLabel(item.monetizationModel);
-  if (monetizationLabel) {
-    subMeta.appendChild(createEl('span', 'monetization-pill', monetizationLabel));
+  titleWrap.appendChild(eyebrow);
+  titleWrap.appendChild(name);
+  if (subTags.childElementCount > 0) {
+    titleWrap.appendChild(subTags);
   }
 
+  identity.appendChild(badge);
+  identity.appendChild(titleWrap);
+  mainRow.appendChild(identity);
+
+  // Right: Key metric + supporting stats
+  const stats = createEl('div', 'winner-stats');
+
+  const primaryStat = createEl('div', 'winner-primary-stat');
+  primaryStat.appendChild(
+    createEl('div', 'winner-primary-value', winner.formattedMetric)
+  );
+  primaryStat.appendChild(
+    createEl('div', 'winner-primary-label', comparison.criterion.shortLabel)
+  );
+
+  const secondaryStats = createEl('div', 'winner-secondary-stats');
+  secondaryStats.appendChild(
+    createEl(
+      'div',
+      'secondary-stat-pill',
+      `📚 ${formatNumber(winner.totalTitles)} títulos`
+    )
+  );
+  secondaryStats.appendChild(
+    createEl(
+      'div',
+      'secondary-stat-pill',
+      `★ ${formatRating(winner.averageRating)} média`
+    )
+  );
+  secondaryStats.appendChild(
+    createEl(
+      'div',
+      'secondary-stat-pill',
+      `⚡ ${winner.balancedScore.toFixed(1).replace('.', ',')} pts equilíbrio`
+    )
+  );
+
+  stats.appendChild(primaryStat);
+  stats.appendChild(secondaryStats);
+  mainRow.appendChild(stats);
+
+  card.appendChild(mainRow);
+  return card;
+}
+
+function buildDynamicBarChart(
+  comparison: RankedComparison,
+  inspectedStreamingName: string | null,
+  onInspectStreaming: (streamingName: string) => void
+): HTMLElement {
+  const section = createEl('section', 'chart-panel');
+  section.setAttribute('aria-label', 'Gráfico comparativo de streamings');
+
+  const header = createEl('div', 'chart-header');
+  const titleBlock = createEl('div', 'chart-title-block');
+  titleBlock.appendChild(
+    createEl(
+      'h3',
+      'chart-title',
+      `Comparativo Geral — ${comparison.criterion.label}`
+    )
+  );
+  titleBlock.appendChild(
+    createEl('p', 'chart-subtitle', comparison.criterion.description)
+  );
+  header.appendChild(titleBlock);
+
+  header.appendChild(
+    createEl('span', 'chart-formula-badge', comparison.criterion.formulaHint)
+  );
+  section.appendChild(header);
+
+  const barsList = createEl('div', 'chart-bars-list');
+
+  comparison.items.forEach((entry) => {
+    const theme = getPlatformTheme(entry.item.streaming);
+    const isSelected = entry.item.streaming === inspectedStreamingName;
+    const isWinner =
+      comparison.winner?.item.streaming === entry.item.streaming && !entry.hasError;
+
+    const row = createEl('button', 'chart-row') as HTMLButtonElement;
+    row.type = 'button';
+    row.style.setProperty('--platform-accent', theme.accentColor);
+    row.style.setProperty('--platform-soft', theme.softBg);
+    row.setAttribute('aria-pressed', String(isSelected));
+    row.title = `Clique para ver os destaques de ${entry.item.streaming}`;
+
+    if (isSelected) row.classList.add('is-selected');
+    if (isWinner) row.classList.add('is-winner');
+    if (entry.hasError) row.classList.add('has-error');
+
+    // Left: Rank + Symbol + Name
+    const leftCol = createEl('div', 'chart-row-label');
+    leftCol.appendChild(
+      createEl(
+        'span',
+        isWinner ? 'chart-rank chart-rank-first' : 'chart-rank',
+        entry.hasError ? '!' : `#${entry.rank}`
+      )
+    );
+    leftCol.appendChild(createEl('span', 'chart-platform-badge', theme.badgeText));
+
+    const nameSpan = createEl('span', 'chart-platform-name', entry.item.streaming);
+    leftCol.appendChild(nameSpan);
+    row.appendChild(leftCol);
+
+    // Center: Bar track & fill
+    const barCol = createEl('div', 'chart-bar-track');
+    if (entry.hasError) {
+      barCol.appendChild(
+        createEl('span', 'chart-error-text', entry.item.error || 'Erro na consulta')
+      );
+    } else {
+      const fill = createEl('div', 'chart-bar-fill');
+      fill.style.width = `${entry.barPercent}%`;
+      barCol.appendChild(fill);
+    }
+    row.appendChild(barCol);
+
+    // Right: Formatted value + subtext
+    const valueCol = createEl('div', 'chart-row-value');
+    valueCol.appendChild(createEl('strong', 'chart-metric-main', entry.formattedMetric));
+    if (entry.metricSubtext) {
+      valueCol.appendChild(createEl('span', 'chart-metric-sub', entry.metricSubtext));
+    }
+    row.appendChild(valueCol);
+
+    row.addEventListener('click', () => onInspectStreaming(entry.item.streaming));
+    barsList.appendChild(row);
+  });
+
+  section.appendChild(barsList);
+  section.appendChild(
+    createEl(
+      'p',
+      'chart-interaction-tip',
+      'Clique em qualquer streaming no gráfico acima para inspecionar seus 5 destaques populares e abrir no TMDB.'
+    )
+  );
+
+  return section;
+}
+
+function buildInspectedStreamingPanel(entry: RankedStreamingItem): HTMLElement {
+  const { item } = entry;
+  const theme = getPlatformTheme(item.streaming);
+
+  const panel = createEl('section', 'inspected-panel');
+  panel.style.setProperty('--platform-accent', theme.accentColor);
+  panel.style.setProperty('--platform-soft', theme.softBg);
+  panel.setAttribute('aria-label', `Destaques de ${item.streaming}`);
+
+  const header = createEl('div', 'inspected-header');
+  const titleGroup = createEl('div', 'inspected-title-group');
+  titleGroup.appendChild(createEl('span', 'platform-badge', theme.badgeText));
+
+  const textWrap = createEl('div', 'inspected-title-text');
+  textWrap.appendChild(
+    createEl('h3', undefined, `Destaques de ${item.streaming}`)
+  );
+
+  const metaLine: string[] = [
+    `${formatNumber(entry.totalTitles)} títulos no catálogo`,
+    `Nota média ${formatRating(entry.averageRating)}`,
+  ];
   const formattedPrice = formatCurrencyBRL(item.referenceMonthlyPrice);
   if (formattedPrice) {
-    subMeta.appendChild(createEl('span', 'price-pill', `${formattedPrice}/mês`));
+    metaLine.push(`${formattedPrice}/mês`);
   }
+  textWrap.appendChild(createEl('p', 'inspected-meta-line', metaLine.join(' • ')));
+  titleGroup.appendChild(textWrap);
+  header.appendChild(titleGroup);
 
-  nameCol.appendChild(titleRow);
-  if (subMeta.childElementCount > 0) {
-    nameCol.appendChild(subMeta);
-  }
-  brandGroup.appendChild(logoBadge);
-  brandGroup.appendChild(nameCol);
-  header.appendChild(brandGroup);
-  card.appendChild(header);
+  header.appendChild(
+    createEl('span', 'rank-badge', `#${entry.rank} no critério atual`)
+  );
+  panel.appendChild(header);
 
   if (item.error) {
     const errorBox = createEl('div', 'platform-error-box');
     errorBox.appendChild(createEl('strong', undefined, 'Falha ao consultar esta plataforma'));
     errorBox.appendChild(createEl('p', 'error-msg', item.error));
-    card.appendChild(errorBox);
-    return card;
+    panel.appendChild(errorBox);
+    return panel;
   }
-
-  // Metrics row
-  const metrics = createEl('div', 'platform-metrics');
-
-  const totalMetric = createEl('div', 'metric-block');
-  totalMetric.appendChild(
-    createEl('div', 'metric-value title-count', formatNumber(item.totalTitles))
-  );
-  totalMetric.appendChild(createEl('div', 'metric-label', 'Títulos no catálogo'));
-
-  const ratingMetric = createEl('div', 'metric-block');
-  const ratingValue = createEl('div', 'metric-value rating-value');
-  ratingValue.appendChild(createEl('span', 'star-icon', '★'));
-  ratingValue.appendChild(
-    document.createTextNode(` ${formatRating(item.averageTopTitlesRating)}`)
-  );
-  ratingMetric.appendChild(ratingValue);
-  ratingMetric.appendChild(createEl('div', 'metric-label', 'Nota média dos destaques'));
-
-  metrics.appendChild(totalMetric);
-  metrics.appendChild(ratingMetric);
-  card.appendChild(metrics);
-
-  // Relative catalog share bar
-  const total = typeof item.totalTitles === 'number' ? item.totalTitles : 0;
-  const sharePercent = maxTitles > 0 ? Math.round((total / maxTitles) * 100) : 0;
-  const barSection = createEl('div', 'catalog-share');
-  const barLabelRow = createEl('div', 'catalog-share-labels');
-  barLabelRow.appendChild(createEl('span', undefined, 'Volume relativo na busca'));
-  barLabelRow.appendChild(createEl('span', undefined, `${sharePercent}%`));
-  const barTrack = createEl('div', 'catalog-share-track');
-  const barFill = createEl('div', 'catalog-share-fill');
-  barFill.style.width = `${sharePercent}%`;
-  barTrack.appendChild(barFill);
-  barSection.appendChild(barLabelRow);
-  barSection.appendChild(barTrack);
-  card.appendChild(barSection);
-
-  // Highlights
-  const highlightsSection = createEl('div', 'highlights-section');
-  const highlightsTitle = createEl(
-    'h4',
-    'highlights-heading',
-    'Principais destaques populares'
-  );
-  highlightsSection.appendChild(highlightsTitle);
 
   const highlights = Array.isArray(item.highlights) ? item.highlights : [];
   if (highlights.length === 0) {
-    highlightsSection.appendChild(
+    panel.appendChild(
       createEl(
         'p',
         'highlights-empty',
         'Nenhum título de destaque disponível para esta combinação.'
       )
     );
-  } else {
-    const highlightsGrid = createEl('div', 'highlights-grid');
-    highlights.forEach((highlight) => {
-      if (highlight && typeof highlight === 'object' && highlight.title) {
-        highlightsGrid.appendChild(buildHighlightCard(highlight));
-      }
-    });
-    highlightsSection.appendChild(highlightsGrid);
+    return panel;
   }
 
-  card.appendChild(highlightsSection);
-  return card;
+  const highlightsGrid = createEl('div', 'highlights-grid');
+  highlights.forEach((highlight) => {
+    if (highlight && typeof highlight === 'object' && highlight.title) {
+      highlightsGrid.appendChild(buildHighlightCard(highlight));
+    }
+  });
+  panel.appendChild(highlightsGrid);
+
+  return panel;
 }
 
 function buildHighlightCard(highlight: TitleHighlightResponse): HTMLElement {
@@ -414,20 +605,18 @@ function buildHighlightCard(highlight: TitleHighlightResponse): HTMLElement {
     posterLink.appendChild(createPosterFallback(highlight.title));
   }
 
-  const typeBadge = createEl(
-    'span',
-    'highlight-type-badge',
-    formatMediaTypeLabel(highlight.type)
+  posterLink.appendChild(
+    createEl('span', 'highlight-type-badge', formatMediaTypeLabel(highlight.type))
   );
-  posterLink.appendChild(typeBadge);
 
   if (typeof highlight.averageRating === 'number' && highlight.averageRating > 0) {
-    const scoreBadge = createEl(
-      'span',
-      'highlight-score-badge',
-      `★ ${formatRating(highlight.averageRating)}`
+    posterLink.appendChild(
+      createEl(
+        'span',
+        'highlight-score-badge',
+        `★ ${formatRating(highlight.averageRating)}`
+      )
     );
-    posterLink.appendChild(scoreBadge);
   }
 
   tile.appendChild(posterLink);

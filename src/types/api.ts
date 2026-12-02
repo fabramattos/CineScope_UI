@@ -4,6 +4,13 @@ export type MediaTypeParam = 'TODOS' | 'FILME' | 'SERIE';
 
 export type CategoryOperatorParam = 'OU' | 'E';
 
+export type RankingCriterion =
+  | 'volume'
+  | 'rating'
+  | 'balanced'
+  | 'top_highlight'
+  | 'cost_benefit';
+
 export interface AvailableCategoryResponse {
   code: string;
   name: string;
@@ -31,6 +38,8 @@ export interface ItemResponse {
   totalTitles?: number | null;
   averageTopTitlesRating?: number | null;
   referenceMonthlyPrice?: number | null;
+  pricePerTitle?: number | null;
+  bestRatedHighlight?: TitleHighlightResponse | null;
   highlights?: TitleHighlightResponse[];
   error?: string | null;
 }

@@ -83,6 +83,17 @@
               <label for="regionUS">🇺🇸 EUA</label>
             </div>
           </div>
+
+          <div class="control-group">
+            <label for="rankingCriterionSelect" class="control-label">Critério do Ranking</label>
+            <select id="rankingCriterionSelect" class="criterion-select" aria-label="Critério do Ranking">
+              <option value="volume" selected>Maior Catálogo (Títulos)</option>
+              <option value="rating">Melhor Nota Média</option>
+              <option value="balanced">Equilíbrio (Volume × Nota)</option>
+              <option value="top_highlight">Maior Nota Individual</option>
+              <option value="cost_benefit">Custo-Benefício (Preço/Título)</option>
+            </select>
+          </div>
         </div>
 
         <div class="categories-block">
@@ -138,7 +149,7 @@
     <section id="resultsSection" class="results-section hidden" aria-live="polite">
       <h2>Resultado da <span class="highlight">Comparação</span></h2>
       <div id="resultsSummary"></div>
-      <div id="resultsGrid" class="results-grid"></div>
+      <div id="resultsDashboard" class="results-dashboard"></div>
       <div class="results-note">
         <span class="note-icon">💡</span>
         <p>

@@ -8,11 +8,13 @@ import type {
   AvailableCategoryResponse,
   CategoryOperatorParam,
   MediaTypeParam,
+  RankingCriterion,
+  ResultsResponse,
   SearchRegion,
 } from './types/api';
 import {
   renderCategoryChips,
-  renderComparisonResults,
+  renderComparisonDashboard,
   renderErrorState,
   renderLoadingState,
 } from './ui/render';
@@ -23,7 +25,9 @@ interface AppState {
   operator: CategoryOperatorParam;
   mediaType: MediaTypeParam;
   region: SearchRegion;
-  lastPlatformCount: number;
+  rankingCriterion: RankingCriterion;
+  lastResults: ResultsResponse | null;
+  inspectedStreaming: string | null;
   isLoadingCategories: boolean;
   isSearching: boolean;
 }
@@ -34,7 +38,9 @@ const state: AppState = {
   operator: 'OU',
   mediaType: 'TODOS',
   region: 'BR',
-  lastPlatformCount: 4,
+  rankingCriterion: 'volume',
+  lastResults: null,
+  inspectedStreaming: null,
   isLoadingCategories: false,
   isSearching: false,
 };
@@ -49,10 +55,13 @@ document.addEventListener('DOMContentLoaded', () => {
   const validationHint = document.getElementById('validationHint') as HTMLElement;
   const compareBtn = document.getElementById('compareBtn') as HTMLButtonElement;
   const clearCategoriesBtn = document.getElementById('clearCategoriesBtn') as HTMLButtonElement;
+  const rankingCriterionSelect = document.getElementById(
+    'rankingCriterionSelect'
+  ) as HTMLSelectElement;
 
   const resultsSection = document.getElementById('resultsSection') as HTMLElement;
   const resultsSummary = document.getElementById('resultsSummary') as HTMLElement;
-  const resultsGrid = document.getElementById('resultsGrid') as HTMLElement;
+  const resultsDashboard = document.getElementById('resultsDashboard') as HTMLElement;
 
   const mediaInputs = document.querySelectorAll<HTMLInputElement>('input[name="mediaType"]');
   const regionInputs = document.querySelectorAll<HTMLInputElement>('input[name="searchRegion"]');
@@ -83,6 +92,10 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
+  rankingCriterionSelect.addEventListener('change', () => {
+    handleCriterionChange(rankingCriterionSelect.value as RankingCriterion);
+  });
+
   presetButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
       const raw = btn.dataset.preset || '';
@@ -91,7 +104,6 @@ document.addEventListener('DOMContentLoaded', () => {
         .map((c) => c.trim())
         .filter(Boolean);
 
-      // If preset has movie-only categories while SERIE is selected, switch back to TODOS
       const hasMovieOnly = codes.some((code) => {
         const cat = state.categories.find((c) => c.code === code);
         return cat ? !cat.supportsSeries : false;
@@ -116,6 +128,40 @@ document.addEventListener('DOMContentLoaded', () => {
   compareBtn.addEventListener('click', () => {
     void handleCompare();
   });
+
+  function handleCriterionChange(nextCriterion: RankingCriterion): void {
+    state.rankingCriterion = nextCriterion;
+    rankingCriterionSelect.value = nextCriterion;
+    // Reset inspected streaming so the new criterion's winner is spotlighted by default
+    state.inspectedStreaming = null;
+
+    if (state.lastResults && !state.isSearching) {
+      renderDashboardFromState();
+    }
+  }
+
+  function handleInspectStreaming(streamingName: string): void {
+    state.inspectedStreaming = streamingName;
+    if (state.lastResults && !state.isSearching) {
+      renderDashboardFromState();
+    }
+  }
+
+  function renderDashboardFromState(): void {
+    if (!state.lastResults) return;
+    const { activeStreaming } = renderComparisonDashboard(
+      resultsSummary,
+      resultsDashboard,
+      state.lastResults,
+      state.rankingCriterion,
+      state.inspectedStreaming,
+      {
+        onSelectCriterion: handleCriterionChange,
+        onInspectStreaming: handleInspectStreaming,
+      }
+    );
+    state.inspectedStreaming = activeStreaming;
+  }
 
   function pruneSeriesIncompatibleCategories(): void {
     if (state.mediaType !== 'SERIE') return;
@@ -241,7 +287,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     resultsSection.classList.remove('hidden');
     resultsSummary.innerHTML = '';
-    renderLoadingState(resultsGrid, state.lastPlatformCount);
+    renderLoadingState(resultsDashboard);
     resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
     try {
@@ -255,18 +301,18 @@ document.addEventListener('DOMContentLoaded', () => {
         activeSearchController.signal
       );
 
-      const renderedCount = renderComparisonResults(resultsSummary, resultsGrid, data);
-      if (renderedCount > 0) {
-        state.lastPlatformCount = renderedCount;
-      }
+      state.lastResults = data;
+      state.inspectedStreaming = null;
+      renderDashboardFromState();
     } catch (err) {
       if ((err as Error).name === 'AbortError') return;
 
+      state.lastResults = null;
       if (err instanceof CineScopeApiError) {
-        renderErrorState(resultsGrid, err.message, err.errorCode);
+        renderErrorState(resultsDashboard, err.message, err.errorCode);
       } else {
         renderErrorState(
-          resultsGrid,
+          resultsDashboard,
           'Erro de rede ao consultar a API do CineScope. Verifique sua conexão e tente novamente.'
         );
       }
